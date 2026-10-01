@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F1B2D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="My Flight Radar">
+<title>My Flight Radar</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✈️</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #E9EEF3;
+  --panel: #FFFFFF;
+  --line: #CBD5E0;
+  --ink: #13233A;
+  --muted: #5A6B80;
+  --flap: #13233A;
+  --flap-ink: #F4C356;
+  --flap-seam: rgba(0,0,0,.35);
+  --go: #1E8A5A;
+  --wait: #A86A12;
+  --watch: #2F6FAE;
+  --danger: #B3402E;
+  --band: rgba(47,111,174,.16);
+  --font-ui: "Barlow", "Helvetica Neue", Arial, sans-serif;
+  --font-board: "Barlow Semi Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0F1B2D; --panel: #16263D; --line: #263B55; --ink: #E8EDF3; --muted: #93A4B8;
+    --flap: #0A1422; --flap-ink: #F4C356; --flap-seam: rgba(0,0,0,.55);
+    --go: #45C38D; --wait: #F2B544; --watch: #7FB2E5; --danger: #F07E6A; --band: rgba(127,178,229,.18);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0F1B2D; --panel: #16263D; --line: #263B55; --ink: #E8EDF3; --muted: #93A4B8;
+  --flap: #0A1422; --flap-ink: #F4C356; --flap-seam: rgba(0,0,0,.55);
+  --go: #45C38D; --wait: #F2B544; --watch: #7FB2E5; --danger: #F07E6A; --band: rgba(127,178,229,.18);
+}
+*, *::before, *::after { box-sizing: inherit; }
+html { height: 100%; scroll-padding-top: env(safe-area-inset-top, 0px); }
+body {
+  margin: 0; min-height: 100%;
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-ui); font-size: 16px; line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select { font: inherit; color: inherit; }
+a { color: var(--watch); }
+:focus-visible { outline: 2px solid var(--watch); outline-offset: 2px; }
+
+.wrap { max-width: 760px; margin: 0 auto; padding: 0 16px 48px; }
+
+/* ---------- testata */
+header.top {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: var(--bg);
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px 0 12px; border-bottom: 1px solid var(--line);
+}
+.brand { font-family: var(--font-board); font-weight: 700; font-size: 1.5rem; letter-spacing: .01em; margin: 0; }
+.status { color: var(--muted); font-size: .85rem; line-height: 1.3; }
+.top .actions { margin-left: auto; display: flex; gap: 8px; }
+.btn {
+  border: 1px solid var(--line); background: var(--panel);
+  border-radius: 10px; padding: 8px 14px; cursor: pointer; font-weight: 500;
+}
+.btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.btn.icon { width: 40px; padding: 8px 0; text-align: center; }
+.btn:disabled { opacity: .55; cursor: default; }
+.btn.danger { color: var(--danger); }
+
+/* ---------- tratta */
+.route { padding: 22px 0 26px; border-bottom: 1px solid var(--line); }
+.route-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.route-name { font-family: var(--font-board); font-size: 1.35rem; font-weight: 600; margin: 0; }
+.route-path { color: var(--muted); font-size: .95rem; }
+.route-when { color: var(--muted); font-size: .95rem; margin-top: 2px; }
+.paused { font-size: .8rem; border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; color: var(--muted); }
+
+.dates { display: flex; gap: 6px; margin: 14px 0 4px; overflow-x: auto; padding-bottom: 2px; }
+.date-pill {
+  flex: 0 0 auto; border: 1px solid var(--line); background: transparent;
+  border-radius: 9px; padding: 6px 10px; cursor: pointer; text-align: left; line-height: 1.2;
+}
+.date-pill small { display: block; color: var(--muted); font-size: .78rem; }
+.date-pill strong { font-family: var(--font-board); font-size: 1.05rem; }
+.date-pill[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.date-pill.best strong::after { content: " ▼"; color: var(--go); font-size: .7rem; }
+
+.board { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 14px; }
+.flaps { display: inline-flex; gap: 3px; }
+.flap {
+  position: relative; display: inline-grid; place-items: center;
+  min-width: .72em; height: 1.18em; padding: 0 .06em;
+  font-family: var(--font-board); font-weight: 600; font-size: clamp(2.6rem, 11vw, 3.6rem); line-height: 1;
+  background: var(--flap); color: var(--flap-ink); border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.flap::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--flap-seam);
+}
+.flap.sym { color: var(--muted); }
+.animate .flap { animation: flip .5s cubic-bezier(.3,.7,.4,1) both; transform-origin: 50% 50%; }
+@keyframes flip {
+  0% { transform: perspective(300px) rotateX(-90deg); opacity: 0; }
+  60% { transform: perspective(300px) rotateX(12deg); opacity: 1; }
+  100% { transform: perspective(300px) rotateX(0); }
+}
+@media (prefers-reduced-motion: reduce) { .animate .flap { animation: none; } }
+
+.verdict { flex: 1 1 220px; min-width: 0; }
+.verdict-act { font-family: var(--font-board); font-weight: 700; font-size: 1.3rem; display: flex; align-items: center; gap: 8px; }
+.verdict-act::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: currentColor; flex: none; }
+.act-compra { color: var(--go); }
+.act-aspetta { color: var(--wait); }
+.act-monitora { color: var(--watch); }
+.verdict p { margin: 2px 0 0; color: var(--ink); }
+.verdict .trend { color: var(--muted); font-size: .88rem; margin-top: 4px; }
+
+.flight { margin-top: 16px; display: flex; gap: 12px; align-items: center; }
+.flight img { width: 28px; height: 28px; border-radius: 6px; background: #fff; flex: none; object-fit: contain; }
+.flight .times { font-family: var(--font-board); font-weight: 600; font-size: 1.15rem; }
+.flight .meta { color: var(--muted); font-size: .9rem; }
+
+.scale { margin-top: 18px; }
+.track { position: relative; height: 26px; margin: 0 8px; }
+.track::before { content: ""; position: absolute; left: 0; right: 0; top: 12px; height: 2px; background: var(--line); }
+.track .band { position: absolute; top: 5px; height: 16px; border-radius: 4px; background: var(--band); }
+.track .tick { position: absolute; top: 3px; height: 20px; border-left: 2px dotted var(--muted); }
+.track .dot {
+  position: absolute; top: 4px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%;
+  background: var(--flap-ink); border: 2px solid var(--ink);
+}
+.scale-caption { display: flex; justify-content: space-between; color: var(--muted); font-size: .82rem; margin-top: 2px; gap: 8px; }
+
+.spark { margin-top: 14px; }
+.spark .plot { position: relative; height: 64px; }
+.spark svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.spark .end { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--watch); }
+
+details.more { margin-top: 14px; }
+details.more summary { cursor: pointer; color: var(--muted); font-size: .92rem; }
+.opts { list-style: none; margin: 8px 0 0; padding: 0; }
+.opts li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px dashed var(--line); font-size: .93rem; }
+.opts li strong { font-family: var(--font-board); font-size: 1.05rem; }
+
+.route-tools { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.route-tools .btn { font-size: .9rem; padding: 6px 12px; }
+.route-tools a.btn { text-decoration: none; color: var(--ink); }
+
+.note { margin-top: 12px; color: var(--muted); }
+.note.err { color: var(--danger); }
+
+/* ---------- stati vuoti */
+.empty { padding: 48px 0; max-width: 46ch; }
+.empty h2 { font-family: var(--font-board); font-size: 1.6rem; margin: 0 0 8px; }
+.empty p { color: var(--muted); margin: 0 0 18px; }
+
+/* ---------- pannelli */
+dialog {
+  border: 1px solid var(--line); border-radius: 16px; padding: 0;
+  background: var(--panel); color: var(--ink);
+  width: min(560px, calc(100vw - 24px)); max-height: calc(100% - 24px);
+}
+dialog::backdrop { background: rgba(10, 20, 34, .55); }
+.sheet { padding: 20px; }
+.sheet h2 { font-family: var(--font-board); margin: 0 0 4px; font-size: 1.4rem; }
+.sheet .lead { color: var(--muted); margin: 0 0 16px; font-size: .93rem; }
+.field { display: grid; gap: 4px; margin-bottom: 12px; }
+.field label { font-weight: 500; font-size: .93rem; }
+.field .hint { color: var(--muted); font-size: .82rem; }
+.field input, .field select {
+  border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px; background: var(--bg); width: 100%;
+}
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.check { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+.check input { width: 20px; height: 20px; }
+.sheet-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+.form-error { color: var(--danger); font-size: .9rem; min-height: 1.2em; margin: 4px 0; }
+
+/* ---------- avvisi */
+.toast {
+  position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%); z-index: 20;
+  background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px;
+  max-width: calc(100vw - 32px); font-size: .93rem;
+}
+.toast[hidden] { display: none; }
+
+.btn .short { display: none; }
+@media (max-width: 520px) {
+  .row { grid-template-columns: 1fr; }
+  .top .actions .btn { width: 40px; padding: 8px 0; text-align: center; }
+  .btn .long { display: none; }
+  .btn .short { display: inline; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1 class="brand">My Flight Radar</h1>
+      <div class="status" id="status">Non collegato</div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="btnCheck" type="button" aria-label="Controlla ora" disabled><span class="long">Controlla ora</span><span class="short" aria-hidden="true">↻</span></button>
+      <button class="btn primary" id="btnAdd" type="button" aria-label="Aggiungi tratta" disabled><span class="long">Aggiungi</span><span class="short" aria-hidden="true">+</span></button>
+      <button class="btn icon" id="btnSettings" type="button" aria-label="Impostazioni">⚙︎</button>
+    </div>
+  </header>
+  <main id="main"></main>
+</div>
+
+<!-- Impostazioni -->
+<dialog id="dlgSettings">
+  <form class="sheet" id="formSettings" method="dialog">
+    <h2>Collega il repository</h2>
+    <p class="lead">Il token resta solo su questo dispositivo. Serve una volta per ogni dispositivo che usi.</p>
+    <div class="row">
+      <div class="field">
+        <label for="sOwner">Utente GitHub</label>
+        <input id="sOwner" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+      </div>
+      <div class="field">
+        <label for="sRepo">Repository</label>
+        <input id="sRepo" autocomplete="off" autocapitalize="off" spellcheck="false" value="my-flight-radar" required>
+      </div>
+    </div>
+    <div class="field">
+      <label for="sToken">Token di accesso</label>
+      <input id="sToken" type="password" autocomplete="off" spellcheck="false" required>
+      <span class="hint">Token "fine-grained" limitato a questo repository, con permessi Contents e Actions in lettura e scrittura.</span>
+    </div>
+    <div class="field">
+      <label for="sBranch">Branch</label>
+      <input id="sBranch" autocomplete="off" autocapitalize="off" spellcheck="false" value="main">
+    </div>
+    <div class="field">
+      <label for="sTheme">Aspetto</label>
+      <select id="sTheme">
+        <option value="auto">Come il sistema</option>
+        <option value="dark">Scuro</option>
+        <option value="light">Chiaro</option>
+      </select>
+    </div>
+    <p class="form-error" id="settingsError"></p>
+    <div class="sheet-actions">
+      <button class="btn danger" type="button" id="btnForget">Scollega</button>
+      <button class="btn" type="button" data-close>Annulla</button>
+      <button class="btn primary" type="submit">Salva e collega</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Tratta -->
+<dialog id="dlgRoute">
+  <form class="sheet" id="formRoute" method="dialog">
+    <h2 id="routeTitle">Nuova tratta</h2>
+    <p class="lead">Per più aeroporti separa i codici con una virgola, per esempio FCO,LIN,MXP.</p>
+    <div class="field">
+      <label for="rNome">Nome</label>
+      <input id="rNome" placeholder="Ibiza andata" required maxlength="40">
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="rDa">Da</label>
+        <input id="rDa" placeholder="FCO,LIN" autocapitalize="characters" spellcheck="false" required>
+      </div>
+      <div class="field">
+        <label for="rA">A</label>
+        <input id="rA" placeholder="IBZ" autocapitalize="characters" spellcheck="false" required>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="rData">Data</label>
+        <input id="rData" type="date" required>
+      </div>
+      <div class="field">
+        <label for="rFlex">Date vicine</label>
+        <select id="rFlex">
+          <option value="0">Solo questa data</option>
+          <option value="1">± 1 giorno</option>
+          <option value="2">± 2 giorni</option>
+          <option value="3">± 3 giorni</option>
+        </select>
+        <span class="hint">Ogni data in più usa una ricerca in più.</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="rSoglia">Avvisami sotto (€)</label>
+        <input id="rSoglia" type="number" min="1" step="1" inputmode="numeric" placeholder="90">
+      </div>
+      <div class="field">
+        <label for="rAdulti">Passeggeri</label>
+        <input id="rAdulti" type="number" min="1" max="9" step="1" value="1" inputmode="numeric">
+      </div>
+    </div>
+    <div class="field">
+      <label for="rClasse">Classe</label>
+      <select id="rClasse">
+        <option value="economy">Economy</option>
+        <option value="premium">Premium economy</option>
+        <option value="business">Business</option>
+        <option value="first">Prima</option>
+      </select>
+    </div>
+    <label class="check"><input type="checkbox" id="rDiretti" checked> Solo voli diretti</label>
+    <label class="check"><input type="checkbox" id="rAttiva" checked> Monitoraggio attivo</label>
+    <p class="form-error" id="routeError"></p>
+    <div class="sheet-actions">
+      <button class="btn" type="button" data-close>Annulla</button>
+      <button class="btn primary" type="submit" id="btnSaveRoute">Salva tratta</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(() => {
+  "use strict";
+
+  // ------------------------------------------------------------ stato
+  const LS = "myFlightRadar.impostazioni";
+  let cfg = readSettings();
+  let routes = [], routesSha = null, data = {}, selected = {}, editingId = null;
+  let firstRender = true, pollTimer = null;
+
+  const $ = (s) => document.querySelector(s);
+  const main = $("#main");
+
+  function readSettings() {
+    try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch { return {}; }
+  }
+  function writeSettings(v) {
+    try { localStorage.setItem(LS, JSON.stringify(v)); } catch {}
+  }
+  const connected = () => !!(cfg.owner && cfg.repo && cfg.token);
+
+  function applyTheme() {
+    const t = cfg.theme || "auto";
+    if (t === "auto") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", t);
+  }
+
+  // ------------------------------------------------------------ GitHub
+  async function gh(path, opts = {}) {
+    const res = await fetch(`https://api.github.com/repos/${cfg.owner}/${cfg.repo}${path}`, {
+      ...opts,
+      cache: "no-store",
+      headers: {
+        "Authorization": `Bearer ${cfg.token}`,
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        ...(opts.headers || {}),
+      },
+    });
+    if (res.status === 401) throw new Error("Token non valido o scaduto. Aprilo dalle impostazioni e inseriscine uno nuovo.");
+    if (res.status === 403) throw new Error("Il token non ha i permessi necessari: servono Contents e Actions in lettura e scrittura.");
+    return res;
+  }
+  const b64dec = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, "")), (c) => c.charCodeAt(0)));
+  function b64enc(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  async function readFile(path) {
+    const branch = encodeURIComponent(cfg.branch || "main");
+    const res = await gh(`/contents/${path}?ref=${branch}`);
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`Lettura di ${path} non riuscita (HTTP ${res.status}).`);
+    const j = await res.json();
+    let text = "";
+    if (j.encoding === "base64" && j.content) text = b64dec(j.content);
+    else {
+      const raw = await gh(`/contents/${path}?ref=${branch}`, { headers: { Accept: "application/vnd.github.raw+json" } });
+      text = await raw.text();
+    }
+    return { text, sha: j.sha };
+  }
+  async function writeFile(path, text, sha, message) {
+    const res = await gh(`/contents/${path}`, {
+      method: "PUT",
+      body: JSON.stringify({ message, content: b64enc(text), sha: sha || undefined, branch: cfg.branch || "main" }),
+    });
+    if (res.status === 409 || res.status === 422) throw new Error("Il file è cambiato nel frattempo. Ricarica e riprova.");
+    if (!res.ok) throw new Error(`Salvataggio non riuscito (HTTP ${res.status}).`);
+    return (await res.json()).content.sha;
+  }
+  async function dispatch() {
+    const res = await gh(`/actions/workflows/radar.yml/dispatches`, {
+      method: "POST",
+      body: JSON.stringify({ ref: cfg.branch || "main", inputs: { force: "true" } }),
+    });
+    if (res.status !== 204) throw new Error(`Avvio del controllo non riuscito (HTTP ${res.status}).`);
+  }
+
+  async function loadAll() {
+    const [r, d] = await Promise.all([readFile("config/routes.json"), readFile("data/flights.json")]);
+    if (!r) throw new Error("Nel repository manca config/routes.json. Controlla di aver caricato tutti i file del progetto.");
+    routes = JSON.parse(r.text || "[]");
+    routesSha = r.sha;
+    data = d ? JSON.parse(d.text || "{}") : {};
+  }
+
+  // ------------------------------------------------------------ formattazione
+  const fmtDay = new Intl.DateTimeFormat("it-IT", { weekday: "short", day: "numeric", month: "short" });
+  const fmtTime = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit" });
+  const fmtDayTime = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const localDate = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d); };
+  function daysLeft(iso) {
+    const t = new Date(); t.setHours(0, 0, 0, 0);
+    return Math.round((localDate(iso) - t) / 86400000);
+  }
+  function whenText(iso) {
+    const n = daysLeft(iso);
+    const day = fmtDay.format(localDate(iso));
+    if (n < 0) return `${day}, partito`;
+    if (n === 0) return `${day}, oggi`;
+    if (n === 1) return `${day}, domani`;
+    return `${day}, tra ${n} giorni`;
+  }
+  function ago(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    const min = Math.round((Date.now() - d) / 60000);
+    if (min < 1) return "adesso";
+    if (min < 60) return `${min} min fa`;
+    const sameDay = d.toDateString() === new Date().toDateString();
+    return sameDay ? `alle ${fmtTime.format(d)}` : fmtDayTime.format(d);
+  }
+  const hm = (s) => (s || "").slice(-5);
+  function dur(m) {
+    if (!m) return "";
+    const h = Math.floor(m / 60), mm = m % 60;
+    return h ? `${h} h ${String(mm).padStart(2, "0")} min` : `${mm} min`;
+  }
+  const stopsText = (n) => (n === 0 ? "diretto" : n === 1 ? "1 scalo" : `${n} scali`);
+  const ACT = {
+    compra: { label: "Compra ora", cls: "act-compra" },
+    aspetta: { label: "Aspetta", cls: "act-aspetta" },
+    monitora: { label: "Tieni d'occhio", cls: "act-monitora" },
+  };
+
+  // ------------------------------------------------------------ grafici
+  function flaps(price, index) {
+    const chars = ["€", ...String(price)];
+    return `<span class="flaps" aria-label="${price} euro">${chars.map((c, i) =>
+      `<span class="flap${c === "€" ? " sym" : ""}" style="animation-delay:${index * 120 + i * 70}ms" aria-hidden="true">${esc(c)}</span>`
+    ).join("")}</span>`;
+  }
+
+  function scaleSvg(v) {
+    const fascia = v.insights && v.insights.fascia;
+    const price = v.attuale.prezzo;
+    const minSeen = v.minimo && v.minimo.prezzo;
+    if (!fascia || fascia.length !== 2) return "";
+    const [lo, hi] = fascia;
+    const vals = [lo, hi, price, minSeen].filter((x) => typeof x === "number");
+    const span = Math.max(...vals) - Math.min(...vals) || 1;
+    const a = Math.min(...vals) - span * 0.1, b = Math.max(...vals) + span * 0.1;
+    const P = (x) => (((x - a) / (b - a)) * 100).toFixed(2) + "%";
+    const tick = typeof minSeen === "number" && minSeen !== price ? `<span class="tick" style="left:${P(minSeen)}"></span>` : "";
+    return `
+      <div class="scale" role="img" aria-label="Prezzo attuale ${price} euro, fascia normale da ${lo} a ${hi} euro">
+        <div class="track">
+          <span class="band" style="left:${P(lo)};width:calc(${P(hi)} - ${P(lo)})"></span>
+          ${tick}
+          <span class="dot" style="left:${P(price)}"></span>
+        </div>
+        <div class="scale-caption">
+          <span>Fascia normale ${lo}–${hi} €</span>
+          ${typeof minSeen === "number" ? `<span>Minimo visto ${minSeen} €</span>` : ""}
+        </div>
+      </div>`;
+  }
+
+  function sparkSvg(v) {
+    let pts = (v.storico || []).map(([t, p]) => [Date.parse(t), p]);
+    let source = "I miei controlli";
+    if (pts.length < 2) {
+      pts = ((v.insights && v.insights.storico_google) || []).filter((p) => p[1] != null).map(([t, p]) => [t * 1000, p]);
+      source = "Andamento secondo Google";
+    }
+    if (pts.length < 2) return "";
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs);
+    const y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const X = (x) => 4 + ((x - x0) / ((x1 - x0) || 1)) * 292;
+    const Y = (y) => 54 - ((y - y0) / ((y1 - y0) || 1)) * 46;
+    const line = pts.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(" ");
+    const last = pts[pts.length - 1];
+    return `
+      <div class="spark">
+        <div class="plot" role="img" aria-label="${source}: da ${ys[0]} a ${last[1]} euro, minimo ${y0}, massimo ${y1}">
+          <svg viewBox="0 0 300 64" preserveAspectRatio="none" aria-hidden="true">
+            <path d="${line}" fill="none" stroke="var(--watch)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+          </svg>
+          <span class="end" style="left:${(X(last[0]) / 3).toFixed(2)}%;top:${(Y(last[1]) / 64 * 100).toFixed(2)}%"></span>
+        </div>
+        <div class="scale-caption"><span>${source}</span><span>${y0}–${y1} €</span></div>
+      </div>`;
+  }
+
+  // ------------------------------------------------------------ rendering
+  function render() {
+    applyTheme();
+    $("#btnCheck").disabled = !connected();
+    $("#btnAdd").disabled = !connected();
+
+    if (!connected()) {
+      $("#status").textContent = "Non collegato";
+      main.innerHTML = `
+        <section class="empty">
+          <h2>Collega il tuo radar</h2>
+          <p>Inserisci utente GitHub, nome del repository e token. I prezzi e le tratte arrivano da lì, su ogni dispositivo.</p>
+          <button class="btn primary" type="button" data-open-settings>Collega</button>
+        </section>`;
+      return;
+    }
+
+    const meta = data.meta || {};
+    const parts = [];
+    if (meta.aggiornato) parts.push(`Aggiornato ${ago(meta.aggiornato)}`);
+    if (meta.ricerche_mese != null) parts.push(`${meta.ricerche_mese} ricerche questo mese`);
+    $("#status").textContent = parts.join(", ") || "In attesa del primo controllo";
+
+    if (!routes.length) {
+      main.innerHTML = `
+        <section class="empty">
+          <h2>Nessuna tratta monitorata</h2>
+          <p>Aggiungi la prima: aeroporti, data e prezzo sotto cui vuoi essere avvisato.</p>
+          <button class="btn primary" type="button" data-add>Aggiungi una tratta</button>
+        </section>`;
+      return;
+    }
+
+    const sorted = [...routes].sort((a, b) => a.data.localeCompare(b.data));
+    let html = "";
+    if (meta.ultimo_errore) html += `<p class="note err">Ultimo errore dal motore: ${esc(meta.ultimo_errore)}</p>`;
+    sorted.forEach((r, i) => { html += routeHtml(r, i); });
+    main.innerHTML = html;
+    if (firstRender) {
+      main.classList.add("animate");
+      setTimeout(() => main.classList.remove("animate"), 1600);
+      firstRender = false;
+    }
+  }
+
+  function routeHtml(r, index) {
+    const tr = (data.tratte || {})[r.id] || { date: {} };
+    const days = Object.keys(tr.date || {}).sort();
+    const priced = days.filter((d) => tr.date[d].attuale);
+    let sel = selected[r.id];
+    if (!sel || !tr.date[sel]) {
+      sel = tr.date[r.data] && tr.date[r.data].attuale ? r.data
+        : priced.sort((a, b) => tr.date[a].attuale.prezzo - tr.date[b].attuale.prezzo)[0] || r.data;
+    }
+    const v = tr.date[sel];
+    const cheapest = priced.length ? Math.min(...priced.map((d) => tr.date[d].attuale.prezzo)) : null;
+
+    let pills = "";
+    if (days.length > 1) {
+      pills = `<div class="dates" role="group" aria-label="Date">` + days.map((d) => {
+        const p = tr.date[d].attuale ? tr.date[d].attuale.prezzo : null;
+        const best = p != null && p === cheapest;
+        return `<button type="button" class="date-pill${best ? " best" : ""}" data-pick="${esc(r.id)}" data-day="${d}" aria-pressed="${d === sel}">
+          <small>${esc(fmtDay.format(localDate(d)))}</small><strong>${p != null ? p + " €" : "–"}</strong></button>`;
+      }).join("") + `</div>`;
+    }
+
+    let body = "";
+    if (!v) {
+      body = `<p class="note">${r.attiva === false ? "Monitoraggio in pausa." : "In attesa del primo controllo. Premi Controlla ora per avviarlo subito."}</p>`;
+    } else if (v.errore && !v.attuale) {
+      body = `<p class="note err">${esc(v.errore)}</p>`;
+    } else if (!v.attuale) {
+      body = `<p class="note">${esc(v.nota || "Nessun volo trovato con questi filtri.")}</p>`;
+    } else {
+      const op = v.attuale;
+      const c = v.consiglio || {};
+      const act = ACT[c.azione] || ACT.monitora;
+      let trend = "";
+      if (typeof c.tendenza === "number") {
+        const t = c.tendenza;
+        trend = Math.abs(t) < 0.5 ? "Prezzo stabile negli ultimi giorni."
+          : t > 0 ? `In salita, circa ${t.toFixed(1).replace(".", ",")}% al giorno.`
+          : `In discesa, circa ${Math.abs(t).toFixed(1).replace(".", ",")}% al giorno.`;
+      }
+      const logo = op.logo ? `<img src="${esc(op.logo)}" alt="" loading="lazy" onerror="this.remove()">` : "";
+      const others = (v.opzioni || []).slice(1);
+      body = `
+        <div class="board">
+          ${flaps(op.prezzo, index)}
+          <div class="verdict">
+            <div class="verdict-act ${act.cls}">${act.label}</div>
+            <p>${esc(c.motivo || "")}</p>
+            ${trend ? `<div class="trend">${trend}</div>` : ""}
+          </div>
+        </div>
+        <div class="flight">
+          ${logo}
+          <div>
+            <div class="times">${esc(hm(op.partenza))} → ${esc(hm(op.arrivo))} <span class="meta">${esc(op.da)} → ${esc(op.a)}</span></div>
+            <div class="meta">${esc(op.compagnie.join(", "))} ${esc(op.voli.join(" + "))}, ${dur(op.durata)}, ${stopsText(op.scali)}</div>
+          </div>
+        </div>
+        ${scaleSvg(v)}
+        ${sparkSvg(v)}
+        ${others.length ? `
+          <details class="more">
+            <summary>${others.length === 1 ? "Un altro volo" : `Altri ${others.length} voli`}</summary>
+            <ul class="opts">${others.map((o) => `
+              <li><span>${esc(hm(o.partenza))} → ${esc(hm(o.arrivo))}, ${esc(o.da)} → ${esc(o.a)}<br>
+              <span class="meta">${esc(o.compagnie.join(", "))} ${esc(o.voli.join(" + "))}, ${stopsText(o.scali)}</span></span>
+              <strong>${o.prezzo} €</strong></li>`).join("")}
+            </ul>
+          </details>` : ""}
+        <p class="note">Controllato ${ago(v.ultimo_controllo)}${v.errore ? `. Ultimo tentativo non riuscito: ${esc(v.errore)}` : ""}</p>`;
+    }
+
+    const link = v && v.link ? `<a class="btn" href="${esc(v.link)}" target="_blank" rel="noopener">Apri su Google Voli</a>` : "";
+    return `
+      <section class="route">
+        <div class="route-head">
+          <h2 class="route-name">${esc(r.nome || r.id)}</h2>
+          <span class="route-path">${esc(r.da.replaceAll(",", ", "))} → ${esc(r.a.replaceAll(",", ", "))}</span>
+          ${r.attiva === false ? `<span class="paused">In pausa</span>` : ""}
+        </div>
+        <div class="route-when">${esc(whenText(sel))}${r.soglia ? `, avviso sotto ${r.soglia} €` : ""}${r.solo_diretti ? ", solo diretti" : ""}</div>
+        ${pills}
+        ${body}
+        <div class="route-tools">
+          ${link}
+          <button class="btn" type="button" data-edit="${esc(r.id)}">Modifica</button>
+          <button class="btn danger" type="button" data-del="${esc(r.id)}">Elimina</button>
+        </div>
+      </section>`;
+  }
+
+  // ------------------------------------------------------------ azioni
+  let toastTimer;
+  function toast(msg, ms = 3500) {
+    const t = $("#toast");
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, ms);
+  }
+
+  async function refresh(silent) {
+    if (!connected()) { render(); return; }
+    try {
+      await loadAll();
+      render();
+    } catch (e) {
+      if (!silent) {
+        main.innerHTML = `<section class="empty"><h2>Collegamento non riuscito</h2><p>${esc(e.message)}</p>
+          <button class="btn primary" type="button" data-open-settings>Apri impostazioni</button></section>`;
+        $("#status").textContent = "Errore di collegamento";
+      }
+    }
+  }
+
+  async function checkNow() {
+    const before = (data.meta || {}).aggiornato || "";
+    const btn = $("#btnCheck");
+    btn.disabled = true; btn.querySelector(".long").textContent = "Controllo…";
+    try {
+      await dispatch();
+      toast("Controllo avviato. I prezzi arrivano in un paio di minuti.", 5000);
+      clearInterval(pollTimer);
+      let tries = 0;
+      pollTimer = setInterval(async () => {
+        tries++;
+        try {
+          const d = await readFile("data/flights.json");
+          const nd = d ? JSON.parse(d.text || "{}") : {};
+          if ((nd.meta || {}).aggiornato && nd.meta.aggiornato !== before) {
+            clearInterval(pollTimer);
+            data = nd; render();
+            btn.disabled = false; btn.querySelector(".long").textContent = "Controlla ora";
+            toast("Prezzi aggiornati.");
+          }
+        } catch {}
+        if (tries >= 18) {
+          clearInterval(pollTimer);
+          btn.disabled = false; btn.querySelector(".long").textContent = "Controlla ora";
+          toast("Il controllo sta impiegando più del solito. Riapri l'app tra qualche minuto.", 5000);
+        }
+      }, 20000);
+    } catch (e) {
+      toast(e.message, 6000);
+      btn.disabled = false; btn.querySelector(".long").textContent = "Controlla ora";
+    }
+  }
+
+  function openSettings() {
+    $("#sOwner").value = cfg.owner || "";
+    $("#sRepo").value = cfg.repo || "my-flight-radar";
+    $("#sToken").value = cfg.token || "";
+    $("#sBranch").value = cfg.branch || "main";
+    $("#sTheme").value = cfg.theme || "auto";
+    $("#settingsError").textContent = "";
+    $("#dlgSettings").showModal();
+  }
+
+  $("#formSettings").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const next = {
+      owner: $("#sOwner").value.trim(),
+      repo: $("#sRepo").value.trim(),
+      token: $("#sToken").value.trim(),
+      branch: $("#sBranch").value.trim() || "main",
+      theme: $("#sTheme").value,
+    };
+    const prev = cfg; cfg = next;
+    try {
+      const res = await gh("");
+      if (res.status === 404) throw new Error("Repository non trovato. Controlla utente, nome del repository e che il token abbia accesso a quel repository.");
+      if (!res.ok) throw new Error(`Verifica non riuscita (HTTP ${res.status}).`);
+      writeSettings(cfg);
+      $("#dlgSettings").close();
+      firstRender = true;
+      await refresh();
+      toast("Collegato.");
+    } catch (e) {
+      cfg = prev;
+      $("#settingsError").textContent = e.message;
+    }
+  });
+
+  $("#btnForget").addEventListener("click", () => {
+    if (!confirm("Scollegare questo dispositivo? Il token verrà cancellato da qui.")) return;
+    cfg = { theme: cfg.theme }; writeSettings(cfg);
+    routes = []; data = {};
+    $("#dlgSettings").close(); render();
+  });
+
+  function openRoute(id) {
+    editingId = id || null;
+    const r = id ? routes.find((x) => x.id === id) : null;
+    $("#routeTitle").textContent = r ? "Modifica tratta" : "Nuova tratta";
+    $("#rNome").value = r ? r.nome || "" : "";
+    $("#rDa").value = r ? r.da : "";
+    $("#rA").value = r ? r.a : "";
+    $("#rData").value = r ? r.data : "";
+    $("#rFlex").value = String(r ? r.flex || 0 : 0);
+    $("#rSoglia").value = r && r.soglia ? r.soglia : "";
+    $("#rAdulti").value = r ? r.adulti || 1 : 1;
+    $("#rClasse").value = r ? r.classe || "economy" : "economy";
+    $("#rDiretti").checked = r ? !!r.solo_diretti : true;
+    $("#rAttiva").checked = r ? r.attiva !== false : true;
+    $("#routeError").textContent = "";
+    $("#rData").min = new Date().toISOString().slice(0, 10);
+    $("#dlgRoute").showModal();
+  }
+
+  const IATA = /^[A-Z]{3}(,[A-Z]{3})*$/;
+  const cleanCodes = (s) => s.toUpperCase().replace(/\s+/g, "").replace(/,+/g, ",").replace(/^,|,$/g, "");
+  function slug(s) {
+    return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "tratta";
+  }
+
+  $("#formRoute").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const err = $("#routeError");
+    const da = cleanCodes($("#rDa").value), a = cleanCodes($("#rA").value);
+    if (!IATA.test(da) || !IATA.test(a)) { err.textContent = "Usa codici aeroporto di 3 lettere, separati da virgola (es. FCO,LIN)."; return; }
+    const day = $("#rData").value;
+    if (!day) { err.textContent = "Scegli la data del volo."; return; }
+    const soglia = parseInt($("#rSoglia").value, 10);
+    const nome = $("#rNome").value.trim();
+    const item = {
+      id: editingId || `${slug(nome)}-${Date.now().toString(36).slice(-4)}`,
+      nome, da, a, data: day,
+      flex: parseInt($("#rFlex").value, 10) || 0,
+      soglia: Number.isFinite(soglia) && soglia > 0 ? soglia : null,
+      solo_diretti: $("#rDiretti").checked,
+      adulti: Math.min(9, Math.max(1, parseInt($("#rAdulti").value, 10) || 1)),
+      classe: $("#rClasse").value,
+      attiva: $("#rAttiva").checked,
+    };
+    const btn = $("#btnSaveRoute");
+    btn.disabled = true; err.textContent = "";
+    try {
+      const fresh = await readFile("config/routes.json");
+      const list = fresh ? JSON.parse(fresh.text || "[]") : [];
+      const idx = list.findIndex((x) => x.id === item.id);
+      if (idx >= 0) list[idx] = item; else list.push(item);
+      routesSha = await writeFile("config/routes.json", JSON.stringify(list, null, 1) + "\n", fresh && fresh.sha,
+        `${idx >= 0 ? "Modifica" : "Nuova"} tratta: ${item.nome || item.id}`);
+      routes = list;
+      $("#dlgRoute").close();
+      render();
+      if (item.attiva) { toast("Tratta salvata. Avvio il primo controllo."); checkNow(); }
+      else toast("Tratta salvata.");
+    } catch (e) {
+      err.textContent = e.message;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  async function deleteRoute(id) {
+    const r = routes.find((x) => x.id === id);
+    if (!r || !confirm(`Eliminare "${r.nome || r.id}"? Lo storico dei prezzi verrà cancellato al prossimo controllo.`)) return;
+    try {
+      const fresh = await readFile("config/routes.json");
+      const list = JSON.parse(fresh.text || "[]").filter((x) => x.id !== id);
+      routesSha = await writeFile("config/routes.json", JSON.stringify(list, null, 1) + "\n", fresh.sha, `Eliminata tratta: ${r.nome || r.id}`);
+      routes = list; render(); toast("Tratta eliminata.");
+    } catch (e) { toast(e.message, 6000); }
+  }
+
+  // ------------------------------------------------------------ eventi
+  document.addEventListener("click", (ev) => {
+    const t = ev.target.closest("button, [data-close]");
+    if (!t) return;
+    if (t.matches("[data-close]")) { t.closest("dialog").close(); return; }
+    if (t.matches("[data-open-settings]")) return openSettings();
+    if (t.matches("[data-add]")) return openRoute();
+    if (t.dataset.edit) return openRoute(t.dataset.edit);
+    if (t.dataset.del) return deleteRoute(t.dataset.del);
+    if (t.dataset.pick) { selected[t.dataset.pick] = t.dataset.day; render(); }
+  });
+  $("#btnSettings").addEventListener("click", openSettings);
+  $("#btnAdd").addEventListener("click", () => openRoute());
+  $("#btnCheck").addEventListener("click", checkNow);
+
+  // aggiornamento automatico quando l'app è aperta
+  setInterval(() => { if (document.visibilityState === "visible") refresh(true); }, 5 * 60 * 1000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refresh(true); });
+
+  applyTheme();
+  if (connected()) { main.innerHTML = `<p class="note">Carico i prezzi…</p>`; refresh(); }
+  else render();
+})();
+</script>
+</body>
+</html>
