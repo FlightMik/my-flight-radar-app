@@ -203,6 +203,33 @@ dialog::backdrop { background: rgba(10, 20, 34, .55); }
   .btn .long { display: none; }
   .btn .short { display: inline; }
 }
+
+/* ---------- scelta aeroporti per città */
+.ap { position: relative; }
+.ap-box {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  border: 1px solid var(--line); border-radius: 9px; padding: 6px 8px; background: var(--bg); min-height: 44px;
+}
+.ap-box:focus-within { outline: 2px solid var(--watch); outline-offset: 1px; }
+.field .ap-box input { border: 0; padding: 4px 2px; background: transparent; flex: 1 1 120px; min-width: 100px; width: auto; outline: none; }
+.ap-chip {
+  display: inline-flex; align-items: center; gap: 4px; background: var(--band); border-radius: 7px;
+  padding: 3px 4px 3px 8px; font-size: .9rem; white-space: nowrap;
+}
+.ap-chip b { font-family: var(--font-board); letter-spacing: .04em; }
+.ap-chip button { border: 0; background: none; cursor: pointer; padding: 0 4px; font-size: 1.05rem; line-height: 1; color: var(--muted); }
+.ap-list {
+  position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; margin: 0; padding: 4px; list-style: none;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.18);
+  max-height: 260px; overflow-y: auto;
+}
+.ap-list[hidden] { display: none; }
+.ap-list li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 7px; cursor: pointer; }
+.ap-list li.on, .ap-list li:hover { background: var(--band); }
+.ap-list .ap-sub { color: var(--muted); font-size: .85rem; }
+.ap-list .ap-code { font-family: var(--font-board); font-weight: 600; letter-spacing: .04em; white-space: nowrap; }
+.ap-list .ap-empty { color: var(--muted); cursor: default; }
+.ap-list .ap-empty:hover { background: none; }
 </style>
 </head>
 <body>
@@ -266,19 +293,27 @@ dialog::backdrop { background: rgba(10, 20, 34, .55); }
 <dialog id="dlgRoute">
   <form class="sheet" id="formRoute" method="dialog">
     <h2 id="routeTitle">Nuova tratta</h2>
-    <p class="lead">Per più aeroporti separa i codici con una virgola, per esempio FCO,LIN,MXP.</p>
+    <p class="lead">Scrivi il nome della città e scegli dai suggerimenti. Puoi aggiungere più città o aeroporti.</p>
     <div class="field">
       <label for="rNome">Nome</label>
       <input id="rNome" placeholder="Ibiza andata" required maxlength="40">
     </div>
     <div class="row">
       <div class="field">
-        <label for="rDa">Da</label>
-        <input id="rDa" placeholder="FCO,LIN" autocapitalize="characters" spellcheck="false" required>
+        <label for="rDaQ">Da</label>
+        <div class="ap" data-for="rDa">
+          <div class="ap-box"><span class="ap-chips"></span><input id="rDaQ" placeholder="Es. Nizza, Milano" autocomplete="off" autocapitalize="words" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false"></div>
+          <ul class="ap-list" role="listbox" hidden></ul>
+        </div>
+        <input type="hidden" id="rDa">
       </div>
       <div class="field">
-        <label for="rA">A</label>
-        <input id="rA" placeholder="IBZ" autocapitalize="characters" spellcheck="false" required>
+        <label for="rAQ">A</label>
+        <div class="ap" data-for="rA">
+          <div class="ap-box"><span class="ap-chips"></span><input id="rAQ" placeholder="Es. Phuket" autocomplete="off" autocapitalize="words" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false"></div>
+          <ul class="ap-list" role="listbox" hidden></ul>
+        </div>
+        <input type="hidden" id="rA">
       </div>
     </div>
     <div class="row">
@@ -347,6 +382,185 @@ dialog::backdrop { background: rgba(10, 20, 34, .55); }
   let firstRender = true, pollTimer = null;
 
   const $ = (s) => document.querySelector(s);
+
+  // ---------- aeroporti: codice, città, nome aeroporto, paese, gruppo città, altri nomi per la ricerca
+  const AIRPORTS = [
+    ["FCO","Roma","Fiumicino","Italia","Roma","rome leonardo da vinci"],["CIA","Roma","Ciampino","Italia","Roma","rome"],
+    ["MXP","Milano","Malpensa","Italia","Milano","milan"],["LIN","Milano","Linate","Italia","Milano","milan"],
+    ["BGY","Bergamo","Orio al Serio","Italia","Milano","milano milan"],
+    ["VCE","Venezia","Marco Polo","Italia","Venezia","venice"],["TSF","Treviso","Canova","Italia","Venezia","venezia venice"],
+    ["BLQ","Bologna","Marconi","Italia","",""],["FLR","Firenze","Peretola","Italia","","florence"],["PSA","Pisa","Galilei","Italia","","firenze"],
+    ["NAP","Napoli","Capodichino","Italia","","naples"],["CTA","Catania","Fontanarossa","Italia","","sicilia"],["PMO","Palermo","Falcone Borsellino","Italia","","sicilia"],
+    ["BRI","Bari","Palese","Italia","","puglia"],["BDS","Brindisi","Casale","Italia","","puglia salento"],["CAG","Cagliari","Elmas","Italia","","sardegna"],
+    ["OLB","Olbia","Costa Smeralda","Italia","","sardegna porto cervo"],["AHO","Alghero","Fertilia","Italia","","sardegna"],["TRN","Torino","Caselle","Italia","","turin"],
+    ["GOA","Genova","Cristoforo Colombo","Italia","","genoa"],["VRN","Verona","Villafranca","Italia","",""],["TRS","Trieste","Ronchi dei Legionari","Italia","",""],
+    ["SUF","Lamezia Terme","Lamezia","Italia","","calabria"],["PSR","Pescara","Abruzzo","Italia","",""],["AOI","Ancona","Falconara","Italia","",""],
+    ["NCE","Nizza","Costa Azzurra","Francia","","nice monaco montecarlo principato"],["CDG","Parigi","Charles de Gaulle","Francia","Parigi","paris"],
+    ["ORY","Parigi","Orly","Francia","Parigi","paris"],["BVA","Parigi","Beauvais","Francia","Parigi","paris"],["MRS","Marsiglia","Provenza","Francia","","marseille"],
+    ["LYS","Lione","Saint-Exupéry","Francia","","lyon"],["TLN","Tolone","Hyères","Francia","","toulon saint tropez"],["BOD","Bordeaux","Mérignac","Francia","",""],
+    ["TLS","Tolosa","Blagnac","Francia","","toulouse"],["NTE","Nantes","Atlantique","Francia","",""],["MPL","Montpellier","Méditerranée","Francia","",""],
+    ["AJA","Ajaccio","Napoleone Bonaparte","Francia","","corsica"],["BIA","Bastia","Poretta","Francia","","corsica"],["FSC","Figari","Sud Corsica","Francia","","corsica"],
+    ["GVA","Ginevra","Cointrin","Svizzera","","geneva geneve"],["ZRH","Zurigo","Kloten","Svizzera","","zurich"],["BSL","Basilea","EuroAirport","Svizzera","","basel mulhouse"],
+    ["LUG","Lugano","Agno","Svizzera","",""],["SMV","St. Moritz","Engadina Samedan","Svizzera","","saint moritz engadin"],
+    ["MAD","Madrid","Barajas","Spagna","",""],["BCN","Barcellona","El Prat","Spagna","","barcelona"],["IBZ","Ibiza","Ibiza","Spagna","","eivissa baleari"],
+    ["PMI","Palma di Maiorca","Son Sant Joan","Spagna","","mallorca maiorca baleari"],["MAH","Minorca","Mahón","Spagna","","menorca baleari"],
+    ["AGP","Malaga","Costa del Sol","Spagna","","marbella"],["VLC","Valencia","Manises","Spagna","",""],["SVQ","Siviglia","San Pablo","Spagna","","sevilla seville"],
+    ["ALC","Alicante","Elche","Spagna","",""],["BIO","Bilbao","Loiu","Spagna","",""],["TFS","Tenerife","Sud","Spagna","Tenerife","canarie"],
+    ["TFN","Tenerife","Nord","Spagna","Tenerife","canarie"],["LPA","Gran Canaria","Las Palmas","Spagna","","canarie"],["ACE","Lanzarote","Arrecife","Spagna","","canarie"],
+    ["FUE","Fuerteventura","Fuerteventura","Spagna","","canarie"],["LIS","Lisbona","Humberto Delgado","Portogallo","","lisbon lisboa"],
+    ["OPO","Porto","Francisco Sá Carneiro","Portogallo","","oporto"],["FAO","Faro","Algarve","Portogallo","",""],["FNC","Madeira","Funchal","Portogallo","",""],
+    ["LHR","Londra","Heathrow","Regno Unito","Londra","london"],["LGW","Londra","Gatwick","Regno Unito","Londra","london"],["STN","Londra","Stansted","Regno Unito","Londra","london"],
+    ["LTN","Londra","Luton","Regno Unito","Londra","london"],["LCY","Londra","City","Regno Unito","Londra","london"],["MAN","Manchester","Manchester","Regno Unito","",""],
+    ["EDI","Edimburgo","Edinburgh","Regno Unito","","edinburgh scozia"],["DUB","Dublino","Dublin","Irlanda","","dublin"],
+    ["AMS","Amsterdam","Schiphol","Paesi Bassi","",""],["BRU","Bruxelles","Zaventem","Belgio","Bruxelles","brussels"],["CRL","Bruxelles","Charleroi","Belgio","Bruxelles","brussels"],
+    ["FRA","Francoforte","Frankfurt","Germania","","frankfurt"],["MUC","Monaco di Baviera","Franz Josef Strauss","Germania","","munich munchen baviera"],
+    ["BER","Berlino","Brandenburg","Germania","","berlin"],["DUS","Düsseldorf","Düsseldorf","Germania","",""],["HAM","Amburgo","Hamburg","Germania","","hamburg"],
+    ["VIE","Vienna","Schwechat","Austria","","wien"],["PRG","Praga","Václav Havel","Rep. Ceca","","prague praha"],["BUD","Budapest","Liszt Ferenc","Ungheria","",""],
+    ["WAW","Varsavia","Chopin","Polonia","","warsaw"],["KRK","Cracovia","Giovanni Paolo II","Polonia","","krakow"],["CPH","Copenaghen","Kastrup","Danimarca","","copenhagen"],
+    ["ARN","Stoccolma","Arlanda","Svezia","","stockholm"],["OSL","Oslo","Gardermoen","Norvegia","",""],["HEL","Helsinki","Vantaa","Finlandia","",""],
+    ["TLL","Tallinn","Lennart Meri","Estonia","",""],["RIX","Riga","Riga","Lettonia","",""],["VNO","Vilnius","Vilnius","Lituania","",""],
+    ["OTP","Bucarest","Otopeni","Romania","","bucharest"],["SOF","Sofia","Sofia","Bulgaria","",""],["ATH","Atene","Eleftherios Venizelos","Grecia","","athens"],
+    ["JMK","Mykonos","Mykonos","Grecia","","cicladi"],["JTR","Santorini","Thira","Grecia","","cicladi"],["HER","Creta","Heraklion","Grecia","","crete"],
+    ["CFU","Corfù","Ioannis Kapodistrias","Grecia","","corfu"],["RHO","Rodi","Diagoras","Grecia","","rhodes"],["SPU","Spalato","Split","Croazia","","split"],
+    ["DBV","Dubrovnik","Čilipi","Croazia","",""],["ZAG","Zagabria","Franjo Tuđman","Croazia","","zagreb"],["TIV","Tivat","Tivat","Montenegro","",""],
+    ["MLA","Malta","Luqa","Malta","",""],["LCA","Larnaca","Larnaca","Cipro","","cyprus"],
+    ["IST","Istanbul","Istanbul","Turchia","Istanbul",""],["SAW","Istanbul","Sabiha Gökçen","Turchia","Istanbul",""],["AYT","Antalya","Antalya","Turchia","",""],
+    ["BJV","Bodrum","Milas","Turchia","",""],
+    ["DXB","Dubai","Dubai International","Emirati Arabi","Dubai",""],["DWC","Dubai","Al Maktoum","Emirati Arabi","Dubai",""],["AUH","Abu Dhabi","Zayed","Emirati Arabi","",""],
+    ["DOH","Doha","Hamad","Qatar","",""],["RUH","Riad","King Khalid","Arabia Saudita","","riyadh"],["JED","Gedda","King Abdulaziz","Arabia Saudita","","jeddah"],
+    ["MCT","Mascate","Muscat","Oman","","muscat"],["BAH","Bahrein","Bahrain","Bahrein","","bahrain manama"],["AMM","Amman","Queen Alia","Giordania","",""],
+    ["TLV","Tel Aviv","Ben Gurion","Israele","",""],["CAI","Il Cairo","Cairo International","Egitto","","cairo"],["SSH","Sharm el-Sheikh","Sharm","Egitto","","mar rosso"],
+    ["HRG","Hurghada","Hurghada","Egitto","","mar rosso"],["RAK","Marrakech","Menara","Marocco","","marrakesh"],["CMN","Casablanca","Mohammed V","Marocco","",""],
+    ["TUN","Tunisi","Cartagine","Tunisia","","tunis"],
+    ["BKK","Bangkok","Suvarnabhumi","Thailandia","Bangkok","thailand"],["DMK","Bangkok","Don Mueang","Thailandia","Bangkok","thailand"],
+    ["HKT","Phuket","Phuket","Thailandia","","thailand"],["KBV","Krabi","Krabi","Thailandia","","thailand"],["USM","Koh Samui","Samui","Thailandia","","ko samui thailand"],
+    ["CNX","Chiang Mai","Chiang Mai","Thailandia","","thailand"],["SGN","Ho Chi Minh","Tan Son Nhat","Vietnam","","saigon"],["HAN","Hanoi","Noi Bai","Vietnam","",""],
+    ["DAD","Da Nang","Da Nang","Vietnam","","hoi an"],["PQC","Phu Quoc","Phu Quoc","Vietnam","",""],["CXR","Nha Trang","Cam Ranh","Vietnam","",""],
+    ["KTI","Phnom Penh","Techo","Cambogia","","cambodia"],["SAI","Siem Reap","Angkor","Cambogia","","cambodia angkor"],
+    ["KUL","Kuala Lumpur","KLIA","Malesia","","malaysia"],["LGK","Langkawi","Langkawi","Malesia","","malaysia"],["SIN","Singapore","Changi","Singapore","",""],
+    ["DPS","Bali","Denpasar","Indonesia","","ngurah rai"],["CGK","Giacarta","Soekarno-Hatta","Indonesia","","jakarta"],["MNL","Manila","Ninoy Aquino","Filippine","",""],
+    ["HKG","Hong Kong","Hong Kong","Cina","",""],["TPE","Taipei","Taoyuan","Taiwan","",""],["ICN","Seul","Incheon","Corea del Sud","","seoul"],
+    ["NRT","Tokyo","Narita","Giappone","Tokyo",""],["HND","Tokyo","Haneda","Giappone","Tokyo",""],["KIX","Osaka","Kansai","Giappone","",""],
+    ["PEK","Pechino","Capital","Cina","Pechino","beijing"],["PKX","Pechino","Daxing","Cina","Pechino","beijing"],["PVG","Shanghai","Pudong","Cina","",""],
+    ["DEL","Nuova Delhi","Indira Gandhi","India","","delhi"],["BOM","Mumbai","Chhatrapati Shivaji","India","","bombay"],["MLE","Maldive","Malé Velana","Maldive","","male maldives"],
+    ["CMB","Colombo","Bandaranaike","Sri Lanka","",""],["MRU","Mauritius","Sir Seewoosagur Ramgoolam","Mauritius","","maurizio"],["SEZ","Seychelles","Mahé","Seychelles","",""],
+    ["ZNZ","Zanzibar","Abeid Amani Karume","Tanzania","",""],["NBO","Nairobi","Jomo Kenyatta","Kenya","",""],["CPT","Città del Capo","Cape Town","Sudafrica","","cape town"],
+    ["JNB","Johannesburg","O. R. Tambo","Sudafrica","",""],
+    ["JFK","New York","John F. Kennedy","Stati Uniti","New York","nyc"],["EWR","New York","Newark","Stati Uniti","New York","nyc"],["LGA","New York","LaGuardia","Stati Uniti","New York","nyc"],
+    ["MIA","Miami","Miami","Stati Uniti","",""],["LAX","Los Angeles","Los Angeles","Stati Uniti","",""],["SFO","San Francisco","San Francisco","Stati Uniti","",""],
+    ["LAS","Las Vegas","Harry Reid","Stati Uniti","",""],["ORD","Chicago","O'Hare","Stati Uniti","",""],["BOS","Boston","Logan","Stati Uniti","",""],
+    ["YUL","Montréal","Trudeau","Canada","","montreal"],["YYZ","Toronto","Pearson","Canada","",""],["MEX","Città del Messico","Benito Juárez","Messico","","mexico city"],
+    ["CUN","Cancún","Cancún","Messico","","cancun"],["PUJ","Punta Cana","Punta Cana","Rep. Dominicana","",""],["HAV","L'Avana","José Martí","Cuba","","havana avana"],
+    ["SXM","Sint Maarten","Princess Juliana","Caraibi","","saint martin"],["SBH","Saint-Barthélemy","Gustaf III","Caraibi","","st barth"],
+    ["GRU","San Paolo","Guarulhos","Brasile","","sao paulo"],["EZE","Buenos Aires","Ezeiza","Argentina","",""],
+    ["SYD","Sydney","Kingsford Smith","Australia","",""],["MEL","Melbourne","Tullamarine","Australia","",""]
+  ].map(([code, city, name, country, group, extra]) => ({ code, city, name, country, group: group || city, extra }));
+  const AP_BY_CODE = Object.fromEntries(AIRPORTS.map((a) => [a.code, a]));
+  const norm = (t) => String(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]+/g, " ").trim();
+
+  function placesLabel(codes) {
+    const groups = [];
+    for (const c of String(codes || "").split(",").filter(Boolean)) {
+      const a = AP_BY_CODE[c];
+      const key = a ? a.group : c;
+      let g = groups.find((x) => x.key === key);
+      if (!g) { g = { key, codes: [] }; groups.push(g); }
+      g.codes.push(c);
+    }
+    return groups.map((g) => (AP_BY_CODE[g.codes[0]] ? `${g.key} (${g.codes.join(", ")})` : g.codes.join(", "))).join(", ");
+  }
+
+  function searchAirports(q) {
+    const nq = norm(q);
+    if (!nq) return [];
+    const words = nq.split(" ");
+    const scored = [];
+    for (const a of AIRPORTS) {
+      const hay = norm(`${a.city} ${a.group} ${a.name} ${a.country} ${a.extra} ${a.code}`);
+      if (!words.every((w) => hay.includes(w))) continue;
+      let score = 5;
+      if (a.code.toLowerCase() === nq) score = 0;
+      else if (norm(a.city).startsWith(nq) || norm(a.group).startsWith(nq)) score = 1;
+      else if (hay.split(" ").some((w) => w.startsWith(words[0]))) score = 2;
+      scored.push({ a, score });
+    }
+    scored.sort((x, y) => x.score - y.score || x.a.group.localeCompare(y.a.group) || (x.a.city === x.a.group ? 0 : 1) - (y.a.city === y.a.group ? 0 : 1) || x.a.city.localeCompare(y.a.city));
+    const out = [], seenGroups = new Set();
+    for (const { a } of scored) {
+      if (!seenGroups.has(a.group)) {
+        seenGroups.add(a.group);
+        const members = AIRPORTS.filter((x) => x.group === a.group);
+        if (members.length > 1) out.push({ label: `${a.group}, tutti gli aeroporti`, sub: members.map((x) => x.name).join(", "), codes: members.map((x) => x.code) });
+      }
+      out.push({ label: a.city === a.name ? `${a.city}` : `${a.city}, ${a.name}`, sub: a.country, codes: [a.code] });
+    }
+    return out.slice(0, 12);
+  }
+
+  const pickers = [];
+  function setupPicker(root) {
+    const hidden = document.getElementById(root.dataset.for);
+    const input = root.querySelector("input");
+    const chips = root.querySelector(".ap-chips");
+    const list = root.querySelector(".ap-list");
+    let items = [], active = 0;
+    const codes = () => hidden.value.split(",").filter(Boolean);
+    const setCodes = (arr) => { hidden.value = [...new Set(arr)].join(","); renderChips(); };
+    function renderChips() {
+      chips.innerHTML = codes().map((c) => {
+        const a = AP_BY_CODE[c];
+        const txt = a ? `${a.city}${a.city === a.name ? "" : " " + a.name}` : c;
+        return `<span class="ap-chip">${esc(txt)} <b>${esc(c)}</b><button type="button" data-rm="${esc(c)}" aria-label="Togli ${esc(c)}">×</button></span>`;
+      }).join("");
+      input.placeholder = codes().length ? "Aggiungi un'altra città" : input.dataset.ph;
+    }
+    function close() { list.hidden = true; input.setAttribute("aria-expanded", "false"); }
+    function show() {
+      const q = input.value.trim();
+      if (!q) { close(); return; }
+      items = searchAirports(q);
+      if (!items.length && /^[a-z]{3}$/i.test(q)) items = [{ label: `Usa il codice ${q.toUpperCase()}`, sub: "aeroporto non in elenco", codes: [q.toUpperCase()] }];
+      active = 0;
+      list.innerHTML = items.length
+        ? items.map((it, i) => `<li role="option" data-i="${i}" class="${i === active ? "on" : ""}"><span>${esc(it.label)}<br><span class="ap-sub">${esc(it.sub)}</span></span><span class="ap-code">${esc(it.codes.join(", "))}</span></li>`).join("")
+        : `<li class="ap-empty">Nessuna città trovata. Puoi scrivere il codice di 3 lettere dell'aeroporto.</li>`;
+      list.hidden = false; input.setAttribute("aria-expanded", "true");
+    }
+    function pick(i) {
+      const it = items[i]; if (!it) return;
+      setCodes([...codes(), ...it.codes]);
+      input.value = ""; close(); input.focus();
+    }
+    function highlight(n) {
+      const lis = list.querySelectorAll("li[data-i]"); if (!lis.length) return;
+      active = (n + lis.length) % lis.length;
+      lis.forEach((li, i) => li.classList.toggle("on", i === active));
+      lis[active].scrollIntoView({ block: "nearest" });
+    }
+    input.dataset.ph = input.placeholder;
+    input.addEventListener("input", show);
+    input.addEventListener("focus", show);
+    input.addEventListener("blur", () => setTimeout(close, 150));
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") { e.preventDefault(); if (list.hidden) show(); else highlight(active + 1); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); highlight(active - 1); }
+      else if (e.key === "Enter") { if (!list.hidden && items.length) { e.preventDefault(); pick(active); } }
+      else if (e.key === "Escape") { if (!list.hidden) { e.preventDefault(); e.stopPropagation(); close(); } }
+      else if (e.key === "Backspace" && !input.value && codes().length) { setCodes(codes().slice(0, -1)); }
+    });
+    list.addEventListener("mousedown", (e) => {
+      const li = e.target.closest("li[data-i]"); if (!li) return;
+      e.preventDefault(); pick(Number(li.dataset.i));
+    });
+    chips.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-rm]"); if (!b) return;
+      setCodes(codes().filter((c) => c !== b.dataset.rm)); input.focus();
+    });
+    root.querySelector(".ap-box").addEventListener("click", (e) => { if (e.target === e.currentTarget || e.target === chips) input.focus(); });
+    pickers.push(() => { input.value = ""; close(); renderChips(); });
+  }
+  function refreshPickers() { pickers.forEach((f) => f()); }
+  document.querySelectorAll(".ap[data-for]").forEach(setupPicker);
   const main = $("#main");
 
   function readSettings() {
@@ -647,7 +861,7 @@ dialog::backdrop { background: rgba(10, 20, 34, .55); }
       <section class="route">
         <div class="route-head">
           <h2 class="route-name">${esc(r.nome || r.id)}</h2>
-          <span class="route-path">${esc(r.da.replaceAll(",", ", "))} → ${esc(r.a.replaceAll(",", ", "))}</span>
+          <span class="route-path">${esc(placesLabel(r.da))} → ${esc(placesLabel(r.a))}</span>
           ${r.attiva === false ? `<span class="paused">In pausa</span>` : ""}
         </div>
         <div class="route-when">${esc(whenText(sel))}${r.soglia ? `, avviso sotto ${r.soglia} €` : ""}${r.solo_diretti || r.max_scali === 0 ? ", solo diretti" : r.max_scali === 1 ? ", max 1 scalo" : r.max_scali === 2 ? ", max 2 scali" : ""}</div>
@@ -766,6 +980,7 @@ dialog::backdrop { background: rgba(10, 20, 34, .55); }
     $("#rNome").value = r ? r.nome || "" : "";
     $("#rDa").value = r ? r.da : "";
     $("#rA").value = r ? r.a : "";
+    refreshPickers();
     $("#rData").value = r ? r.data : "";
     $("#rFlex").value = String(r ? r.flex || 0 : 0);
     $("#rSoglia").value = r && r.soglia ? r.soglia : "";
@@ -788,7 +1003,7 @@ dialog::backdrop { background: rgba(10, 20, 34, .55); }
     ev.preventDefault();
     const err = $("#routeError");
     const da = cleanCodes($("#rDa").value), a = cleanCodes($("#rA").value);
-    if (!IATA.test(da) || !IATA.test(a)) { err.textContent = "Usa codici aeroporto di 3 lettere, separati da virgola (es. FCO,LIN)."; return; }
+    if (!IATA.test(da) || !IATA.test(a)) { err.textContent = "Scegli almeno una città o un aeroporto di partenza e uno di arrivo."; return; }
     const day = $("#rData").value;
     if (!day) { err.textContent = "Scegli la data del volo."; return; }
     const soglia = parseInt($("#rSoglia").value, 10);
