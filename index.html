@@ -152,6 +152,10 @@ details.more summary { cursor: pointer; color: var(--muted); font-size: .92rem; 
 .opts { list-style: none; margin: 8px 0 0; padding: 0; }
 .opts li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px dashed var(--line); font-size: .93rem; }
 .opts li strong { font-family: var(--font-board); font-size: 1.05rem; }
+.bycity { margin: 12px 0 4px; }
+.bycity h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 2px; font-weight: 600; }
+.bycity li:first-child { border-top: 0; }
+.bycity li.none strong { color: var(--muted); font-weight: 400; font-size: .9rem; font-family: inherit; }
 
 .route-tools { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
 .route-tools .btn { font-size: .9rem; padding: 6px 12px; }
@@ -495,6 +499,27 @@ dialog::backdrop { background: rgba(10, 20, 34, .55); }
       out.push({ label: a.city === a.name ? `${a.city}` : `${a.city}, ${a.name}`, sub: a.country, codes: [a.code] });
     }
     return out.slice(0, 12);
+  }
+
+  // Prezzo migliore per ogni città di partenza (o di arrivo), dai voli già salvati.
+  function byCityHtml(r, v) {
+    const side = String(r.da).includes(",") ? "da" : String(r.a).includes(",") ? "a" : null;
+    if (!side) return "";
+    const groups = [];
+    for (const c of String(r[side]).split(",").filter(Boolean)) {
+      const key = AP_BY_CODE[c] ? AP_BY_CODE[c].group : c;
+      if (!groups.includes(key)) groups.push(key);
+    }
+    if (groups.length < 2) return "";
+    const keyOf = (code) => (AP_BY_CODE[code] ? AP_BY_CODE[code].group : code);
+    const rows = groups.map((g) => {
+      const best = (v.opzioni || []).filter((o) => keyOf(o[side]) === g).sort((x, y) => x.prezzo - y.prezzo)[0];
+      return { g, best };
+    }).sort((x, y) => (x.best ? x.best.prezzo : 1e9) - (y.best ? y.best.prezzo : 1e9));
+    const title = side === "da" ? "Miglior prezzo per partenza" : "Miglior prezzo per arrivo";
+    return `<div class="bycity"><h3>${title}</h3><ul class="opts">${rows.map(({ g, best }) => best
+      ? `<li><span>${esc(g)} <span class="meta">${esc(best[side])}</span><br><span class="meta">${esc(best.compagnie.join(", "))}, ${esc(hm(best.partenza))} → ${esc(hm(best.arrivo))}, ${stopsText(best.scali)}</span></span><strong>${best.prezzo} €</strong></li>`
+      : `<li class="none"><span>${esc(g)}</span><strong>nessun volo trovato</strong></li>`).join("")}</ul></div>`;
   }
 
   const pickers = [];
@@ -842,6 +867,7 @@ dialog::backdrop { background: rgba(10, 20, 34, .55); }
             <div class="meta">${esc(op.compagnie.join(", "))} ${esc(op.voli.join(" + "))}, ${dur(op.durata)}, ${stopsText(op.scali)}</div>
           </div>
         </div>
+        ${byCityHtml(r, v)}
         ${scaleSvg(v)}
         ${sparkSvg(v)}
         ${others.length ? `
