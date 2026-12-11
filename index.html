@@ -316,7 +316,15 @@ dialog::backdrop { background: rgba(10, 20, 34, .55); }
         <option value="first">Prima</option>
       </select>
     </div>
-    <label class="check"><input type="checkbox" id="rDiretti" checked> Solo voli diretti</label>
+    <div class="field">
+      <label for="rScali">Scali</label>
+      <select id="rScali">
+        <option value="any">Qualsiasi</option>
+        <option value="2">Massimo 2 scali</option>
+        <option value="1">Massimo 1 scalo</option>
+        <option value="0">Solo voli diretti</option>
+      </select>
+    </div>
     <label class="check"><input type="checkbox" id="rAttiva" checked> Monitoraggio attivo</label>
     <p class="form-error" id="routeError"></p>
     <div class="sheet-actions">
@@ -642,7 +650,7 @@ dialog::backdrop { background: rgba(10, 20, 34, .55); }
           <span class="route-path">${esc(r.da.replaceAll(",", ", "))} → ${esc(r.a.replaceAll(",", ", "))}</span>
           ${r.attiva === false ? `<span class="paused">In pausa</span>` : ""}
         </div>
-        <div class="route-when">${esc(whenText(sel))}${r.soglia ? `, avviso sotto ${r.soglia} €` : ""}${r.solo_diretti ? ", solo diretti" : ""}</div>
+        <div class="route-when">${esc(whenText(sel))}${r.soglia ? `, avviso sotto ${r.soglia} €` : ""}${r.solo_diretti || r.max_scali === 0 ? ", solo diretti" : r.max_scali === 1 ? ", max 1 scalo" : r.max_scali === 2 ? ", max 2 scali" : ""}</div>
         ${pills}
         ${body}
         <div class="route-tools">
@@ -763,7 +771,7 @@ dialog::backdrop { background: rgba(10, 20, 34, .55); }
     $("#rSoglia").value = r && r.soglia ? r.soglia : "";
     $("#rAdulti").value = r ? r.adulti || 1 : 1;
     $("#rClasse").value = r ? r.classe || "economy" : "economy";
-    $("#rDiretti").checked = r ? !!r.solo_diretti : true;
+    $("#rScali").value = !r ? "0" : r.solo_diretti ? "0" : [0, 1, 2].includes(r.max_scali) ? String(r.max_scali) : "any";
     $("#rAttiva").checked = r ? r.attiva !== false : true;
     $("#routeError").textContent = "";
     $("#rData").min = new Date().toISOString().slice(0, 10);
@@ -790,7 +798,8 @@ dialog::backdrop { background: rgba(10, 20, 34, .55); }
       nome, da, a, data: day,
       flex: parseInt($("#rFlex").value, 10) || 0,
       soglia: Number.isFinite(soglia) && soglia > 0 ? soglia : null,
-      solo_diretti: $("#rDiretti").checked,
+      solo_diretti: $("#rScali").value === "0",
+      max_scali: $("#rScali").value === "any" ? null : parseInt($("#rScali").value, 10),
       adulti: Math.min(9, Math.max(1, parseInt($("#rAdulti").value, 10) || 1)),
       classe: $("#rClasse").value,
       attiva: $("#rAttiva").checked,
